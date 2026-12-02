@@ -67,12 +67,10 @@ struct HomeView: View {
 
         GeometryReader { viewport in
             let heroHeight = HomeHeroConfiguration.height(for: viewport.size)
+            let showsHero = isLoadingHomepageSlides || !homepageSlides.isEmpty
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    HomeGreetingView(todayLabel: todayLabel, greeting: greeting,
-                                     showsScanner: canAccessAttendance, openQRScanner: openQRScanner)
-                        .padding(.horizontal)
                     if isLoadingHomepageSlides {
                         HomeHeroSlideshowLoadingView(height: heroHeight)
                     } else if !homepageSlides.isEmpty {
@@ -83,19 +81,15 @@ struct HomeView: View {
                             height: heroHeight,
                             topSafeAreaInset: viewport.safeAreaInsets.top,
                             reduceTransparency: reduceTransparency,
-                            showsAttendanceScanner: false,
+                            showsAttendanceScanner: canAccessAttendance,
                             openQRScanner: openQRScanner
                         )
                     }
 
                     VStack(alignment: .leading, spacing: 24) {
-                        HomeAgendaView(events: visibleWeekEvents, isLoading: isLoadingEvents,
-                                       errorMessage: eventsErrorMessage, countLabel: eventCountLabel,
-                                       openEvent: openEvent)
-                        HomeResourcesView(showDocuments: showDocuments,
-                            showCommittees: showCommittees, showPolls: showPolls,
-                            showAnnouncements: showAnnouncements, showCareers: showCareers,
-                            showMeetings: showMeetings, showInterviews: showInterviews, activeGroup: activeGroup)
+                        heroSection
+                        homeNavigation
+                        thisWeekSection
                     }
                     .padding(.horizontal, 20)
                 }
@@ -106,6 +100,9 @@ struct HomeView: View {
                 await loadEvents()
                 await loadHomepageSlides()
             }
+            // Only the artwork extends behind the status bar. Without a hero,
+            // keep the greeting below the normal top safe area.
+            .ignoresSafeArea(edges: showsHero ? .top : [])
         }
         .task {
             await loadEvents()
@@ -115,6 +112,97 @@ struct HomeView: View {
         }
         .task {
             await loadHomepageSlides()
+        }
+    }
+
+    private var heroSection: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(todayLabel.uppercased())
+                .font(AppFont.caption(weight: .semibold))
+                .tracking(1.4)
+                .foregroundStyle(HomeDesign.accent)
+
+            Text(greeting)
+                .font(AppFont.largeTitle(25))
+                .foregroundStyle(HomeDesign.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var thisWeekSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HomeSectionHeader(
+                title: "This week",
+                trailingText: !isLoadingEvents && eventsErrorMessage == nil ? eventCountLabel : nil
+            )
+
+            VStack(spacing: 0) {
+                if isLoadingEvents {
+                    HomeStatusRow(title: "Loading chapter events...", systemImage: "calendar.badge.clock")
+                } else if let eventsErrorMessage {
+                    HomeStatusRow(title: eventsErrorMessage, systemImage: "exclamationmark.circle")
+                } else if visibleWeekEvents.isEmpty {
+                    HomeStatusRow(title: "No chapter events this week.", systemImage: "calendar")
+                } else {
+                    ForEach(visibleWeekEvents.enumerated(), id: \.element.id) { index, event in
+                        HomeEventRow(event: event) {
+                            openEvent(event.id)
+                        }
+
+                        if index < visibleWeekEvents.count - 1 {
+                            Divider()
+                                .padding(.leading, 88)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .modifier(HomeAgendaSurface())
+        }
+    }
+
+    private var homeNavigation: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HomeSectionHeader(title: "Chapter resources")
+
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                spacing: 12
+            ) {
+                if canAccessFilesAndPhotos {
+                    HomeNavigationItem(title: "Documents", systemImage: "doc.on.doc.fill", action: showDocuments)
+                }
+
+                if canAccessCommittees {
+                    HomeNavigationItem(title: "Committees", systemImage: "person.3.fill", action: showCommittees)
+                }
+
+                HomeNavigationItem(title: "Polls", systemImage: "chart.bar.fill", action: showPolls)
+                HomeNavigationItem(title: "Announcements", systemImage: "megaphone.fill", action: showAnnouncements)
+
+                HomeNavigationItem(title: "Career Resources", systemImage: "briefcase.fill", action: showCareers)
+                    .gridCellColumns(canAccessMeetings ? 1 : 2)
+
+                if canAccessMeetings {
+                    HomeNavigationItem(
+                        title: "Meetings",
+                        systemImage: "person.2.badge.gearshape",
+                        action: showMeetings
+                    )
+                }
+
+                if canAccessInterviews {
+                    HomeNavigationItem(
+                        title: "Interviews",
+                        systemImage: "person.crop.rectangle.stack",
+                        action: showInterviews
+                    )
+                    .gridCellColumns(2)
+                }
+            }
         }
     }
 

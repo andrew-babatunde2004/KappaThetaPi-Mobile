@@ -29,24 +29,24 @@ struct MessagesView: View {
 
     var body: some View {
         NavigationStack(path: $messagePath) {
-            PageScaffold {
-                VStack(spacing: 16) {
-                    communityNavigationBar
-
-                    switch selectedSection {
-                    case .messages:
-                        MessageThreadsView(refreshVersion: inboxRefreshVersion)
-                    case .directory:
-                        MemberDirectoryView(
-                            messageMember: openConversation(with:),
-                            allowedGroups: authManager.currentUserGroup?.directoryContactGroups
-                        )
+            Group {
+                switch selectedSection {
+                case .messages:
+                    PageScaffold {
+                        VStack(spacing: 16) {
+                            communityNavigationBar
+                            MessageThreadsView(refreshVersion: inboxRefreshVersion)
+                        }
                     }
+                    .padding(.horizontal, 20)
+                case .directory:
+                    MemberDirectoryView(
+                        messageMember: openConversation(with:),
+                        allowedGroups: authManager.currentUserGroup?.directoryContactGroups,
+                        backToMessages: { selectedSection = .messages }
+                    )
                 }
             }
-            // This inset belongs to the inbox screen, not the NavigationStack. Keeping
-            // the stack full width lets the conversation destination fill the screen.
-            .padding(.horizontal, 20)
             .navigationDestination(for: MessageThread.self) { thread in
                 MessageConversationView(thread: thread)
             }
@@ -85,56 +85,37 @@ struct MessagesView: View {
         .background(MessageDesign.background(for: colorScheme).ignoresSafeArea())
     }
 
-    @ViewBuilder
     private var communityNavigationBar: some View {
         HStack {
-            switch selectedSection {
-            case .messages:
-                Text("Direct Messages")
-                    .font(AppFont.headline())
-                    .foregroundStyle(MessageDesign.primary(for: colorScheme))
+            Text("Direct Messages")
+                .font(AppFont.headline())
+                .foregroundStyle(MessageDesign.primary(for: colorScheme))
 
-                Spacer()
+            Spacer()
 
-                if let group = authManager.currentUserGroup, group != .rush {
-                    Button {
-                        isCreatingGroupChat = true
-                    } label: {
-                        Image(systemName: "plus.message")
-                            .font(AppFont.subheadline(weight: .semibold))
-                            .frame(minWidth: 40, minHeight: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("New group chat")
-                }
-
+            if let group = authManager.currentUserGroup, group != .rush {
                 Button {
-                    selectedSection = .directory
+                    isCreatingGroupChat = true
                 } label: {
-                    Text("Directory")
+                    Image(systemName: "plus.message")
                         .font(AppFont.subheadline(weight: .semibold))
-                        .foregroundStyle(MessageDesign.primary(for: colorScheme))
-                        .frame(minHeight: 40)
-                        .contentShape(Rectangle())
+                        .frame(minWidth: 40, minHeight: 40)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Open member directory")
-
-            case .directory:
-                Button {
-                    selectedSection = .messages
-                } label: {
-                    Label("Messages", systemImage: "chevron.left")
-                        .font(AppFont.subheadline(weight: .semibold))
-                        .foregroundStyle(MessageDesign.primary(for: colorScheme))
-                        .frame(minHeight: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back to messages")
-
-                Spacer()
+                .accessibilityLabel("New group chat")
             }
+
+            Button {
+                selectedSection = .directory
+            } label: {
+                Text("Directory")
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .foregroundStyle(MessageDesign.primary(for: colorScheme))
+                    .frame(minHeight: 40)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open member directory")
         }
     }
 

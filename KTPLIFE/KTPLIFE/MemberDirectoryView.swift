@@ -20,13 +20,16 @@ struct MemberDirectoryView: View {
 
     let messageMember: (DirectoryMember) -> Void
     let allowedGroups: [MemberGroup]?
+    let backToMessages: (() -> Void)?
 
     init(
         messageMember: @escaping (DirectoryMember) -> Void = { _ in },
-        allowedGroups: [MemberGroup]? = nil
+        allowedGroups: [MemberGroup]? = nil,
+        backToMessages: (() -> Void)? = nil
     ) {
         self.messageMember = messageMember
         self.allowedGroups = allowedGroups
+        self.backToMessages = backToMessages
     }
 
     private var isPreview: Bool {
@@ -44,6 +47,14 @@ struct MemberDirectoryView: View {
 
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
+                if let backToMessages {
+                    Button("Messages", systemImage: "chevron.left", action: backToMessages)
+                        .font(.subheadline)
+                        .foregroundStyle(DirectoryDesign.primary(for: colorScheme))
+                        .frame(minHeight: 44)
+                        .accessibilityLabel("Back to messages")
+                }
+
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Find your people")
                         .font(.system(.largeTitle, design: .default, weight: .bold))
@@ -102,9 +113,10 @@ struct MemberDirectoryView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.bottom, 28)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(DirectoryDesign.canvas(for: colorScheme))
@@ -307,15 +319,15 @@ struct MemberDirectoryView: View {
                 selectedGroup = group
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isSelected ? .white : DirectoryDesign.blue(for: colorScheme))
+            .foregroundStyle(isSelected ? DirectoryDesign.selectedForeground : DirectoryDesign.accent(for: colorScheme))
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(
-                isSelected ? DirectoryDesign.blue(for: colorScheme) : DirectoryDesign.cardBackground(for: colorScheme),
+                isSelected ? DirectoryDesign.accent(for: colorScheme) : DirectoryDesign.cardBackground(for: colorScheme),
                 in: .capsule
             )
             .overlay {
-                Capsule().strokeBorder(DirectoryDesign.blue(for: colorScheme).opacity(0.55), lineWidth: 1)
+                Capsule().strokeBorder(DirectoryDesign.accent(for: colorScheme).opacity(0.55), lineWidth: 1)
             }
         }
     }
@@ -328,7 +340,7 @@ struct MemberDirectoryView: View {
             VStack(spacing: 12) {
                 Image(systemName: "person.2.slash")
                     .font(.title2)
-                    .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                    .foregroundStyle(DirectoryDesign.accent(for: colorScheme))
                 Text(message)
                     .font(.subheadline)
                     .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
@@ -420,11 +432,11 @@ struct MemberDirectoryView: View {
                         messageMember(member)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                    .foregroundStyle(DirectoryDesign.accent(for: colorScheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
                     .overlay {
-                        Capsule().strokeBorder(DirectoryDesign.blue(for: colorScheme), lineWidth: 1)
+                        Capsule().strokeBorder(DirectoryDesign.accent(for: colorScheme), lineWidth: 1)
                     }
                 }
             }
@@ -463,12 +475,12 @@ struct MemberDirectoryView: View {
                             .renderingMode(.template)
                             .resizable()
                             .scaledToFit()
-                            .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                            .foregroundStyle(DirectoryDesign.accent(for: colorScheme))
                             .padding(10)
                     } else if let systemImage {
                         Image(systemName: systemImage)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                            .foregroundStyle(DirectoryDesign.accent(for: colorScheme))
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -617,16 +629,7 @@ struct MemberDirectoryView: View {
         private var profileHeader: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Rectangle()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                DirectoryDesign.blue(for: colorScheme),
-                                DirectoryDesign.blue(for: colorScheme).opacity(0.55)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(DirectoryDesign.searchBackground(for: colorScheme))
                     .frame(height: 86)
 
                 VStack(alignment: .leading, spacing: 7) {
@@ -647,7 +650,7 @@ struct MemberDirectoryView: View {
 
                     Text(member.group.title)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                        .foregroundStyle(DirectoryDesign.accent(for: colorScheme))
 
                     if let username = member.username?.nonEmptyTrimmed {
                         Text("@\(username)")
@@ -701,7 +704,7 @@ struct MemberDirectoryView: View {
                                 .renderingMode(.template)
                                 .resizable()
                                 .scaledToFit()
-                                .foregroundStyle(isPrimary ? Color.white : DirectoryDesign.blue(for: colorScheme))
+                                .foregroundStyle(isPrimary ? DirectoryDesign.selectedForeground : DirectoryDesign.accent(for: colorScheme))
                         } else if let systemImage {
                             Image(systemName: systemImage)
                                 .font(.subheadline.weight(.semibold))
@@ -713,15 +716,15 @@ struct MemberDirectoryView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 42)
-                .foregroundStyle(isPrimary ? Color.white : DirectoryDesign.blue(for: colorScheme))
+                .foregroundStyle(isPrimary ? DirectoryDesign.selectedForeground : DirectoryDesign.accent(for: colorScheme))
                 .background(
                     isPrimary
-                        ? DirectoryDesign.blue(for: colorScheme)
+                        ? DirectoryDesign.accent(for: colorScheme)
                         : DirectoryDesign.cardBackground(for: colorScheme),
                     in: .capsule
                 )
                 .overlay {
-                    Capsule().strokeBorder(DirectoryDesign.blue(for: colorScheme), lineWidth: 1)
+                    Capsule().strokeBorder(DirectoryDesign.accent(for: colorScheme), lineWidth: 1)
                 }
             }
             .buttonStyle(.plain)
@@ -871,31 +874,28 @@ private extension Array where Element == MemberProfileDetail {
 }
 
 private enum DirectoryDesign {
-    static var avatarBackground: Color { Color(red: 0.906, green: 0.953, blue: 1) }
-    static var avatarText: Color { Color(red: 0.039, green: 0.400, blue: 0.761) }
+    static var avatarBackground: Color { AppSystemColor.insetBackground }
+    static var avatarText: Color { AppSystemColor.primaryLabel }
+    static var selectedForeground: Color { AppSystemColor.background }
 
     static func canvas(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark
-            ? Color(red: 0.106, green: 0.122, blue: 0.137)
-            : Color(red: 0.953, green: 0.949, blue: 0.937)
+        AppSystemColor.background
     }
 
-    static func blue(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark
-            ? Color(red: 0.439, green: 0.710, blue: 0.976)
-            : Color(red: 0.039, green: 0.400, blue: 0.761)
+    static func accent(for colorScheme: ColorScheme) -> Color {
+        AppSystemColor.primaryLabel
     }
 
     static func divider(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color.white.opacity(0.13) : Color(red: 0.878, green: 0.875, blue: 0.863)
+        AppSystemColor.separator
     }
 
     static func primary(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? .white : .black.opacity(0.9)
+        AppSystemColor.primaryLabel
     }
 
     static func secondary(for colorScheme: ColorScheme) -> Color {
-        primary(for: colorScheme).opacity(0.63)
+        AppSystemColor.secondaryLabel
     }
 
     static func name(for colorScheme: ColorScheme) -> Color {
@@ -903,15 +903,15 @@ private enum DirectoryDesign {
     }
 
     static func searchIcon(for colorScheme: ColorScheme) -> Color {
-        primary(for: colorScheme).opacity(0.52)
+        AppSystemColor.secondaryLabel
     }
 
     static func searchBackground(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color.white.opacity(0.1) : Color(red: 0.929, green: 0.929, blue: 0.929)
+        AppSystemColor.insetBackground
     }
 
     static func cardBackground(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(red: 0.114, green: 0.133, blue: 0.149) : .white
+        AppSystemColor.elevatedBackground
     }
 
 }
@@ -949,7 +949,6 @@ private extension DirectoryMember {
 #if DEBUG
 #Preview("Member Directory") {
     MemberDirectoryView()
-        .padding(20)
         .background(AppTab.directory.theme.previewBackground())
         .environmentObject(AuthManager.previewSignedOut)
         .environmentObject(AvatarRepository())

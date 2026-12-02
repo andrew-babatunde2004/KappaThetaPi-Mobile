@@ -20,10 +20,42 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.5.app/Contents/Developer
       - name: Run simulator tests
-        run: >-
-          xcodebuild test
-          -project KTPLIFE/KTPLIFE.xcodeproj
-          -scheme KTPLIFE
-          -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
-          -derivedDataPath DerivedData
-          CODE_SIGNING_ALLOWED=NO
+        id: tests
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project KTPLIFE/KTPLIFE.xcodeproj \
+            -scheme KTPLIFE \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' \
+            -derivedDataPath DerivedData \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-output.log
+      - name: Summarize test results
+        if: always()
+        run: python3 .github/scripts/summarize_tests.py TestResults.xcresult test-output.log
+      - name: Notify Discord of test result
+        if: always() && !cancelled()
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
+            echo "Discord notification skipped: DISCORD_WEBHOOK_URL is not set."
+            exit 0
+          fi
+          if [[ "$TEST_OUTCOME" == "success" ]]; then
+            TITLE="✅ iOS tests passed"
+            COLOR=3066993
+          else
+            TITLE="❌ iOS tests failed"
+            COLOR=15158332
+          fi
+          export TITLE COLOR
+          python3 -c 'import json, os; print(json.dumps({"embeds": [{"title": os.environ["TITLE"], "color": int(os.environ["COLOR"]), "url": os.environ["RUN_URL"], "fields": [{"name": "Branch", "value": os.environ["BRANCH"], "inline": True}, {"name": "Commit", "value": os.environ["SHA"][:7], "inline": True}]}]}))' \
+            | curl --fail --silent --show-error -H 'Content-Type: application/json' -X POST "$DISCORD_WEBHOOK_URL" --data-binary @-

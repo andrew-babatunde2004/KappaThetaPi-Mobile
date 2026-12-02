@@ -256,7 +256,7 @@ struct ContentView: View {
                     bottom: selectedTab == .photos
                         ? 0
                         : (isKeyboardPresented || isMessageConversationPresented ? 24 : 122),
-                    horizontal: selectedTab.isMessagesTab || selectedTab == .photos || selectedTab == .home || selectedTab == .attendance ? 0 : 24
+                    horizontal: selectedTab.isMessagesTab || selectedTab == .directory || selectedTab == .photos || selectedTab == .home || selectedTab == .attendance ? 0 : 24
                 )
         }
     }
