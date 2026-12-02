@@ -15,6 +15,7 @@ struct MessageComposerView: View {
     @State private var pendingAttachment: MessageAttachmentUpload?
     @State private var pendingAttachmentPreview: UIImage?
     @State private var isPreparingAttachment = false
+    @State private var sendFeedbackTrigger = 0
     @FocusState private var isFocused: Bool
 
     let replyTo: MessageReplyReference?
@@ -63,7 +64,7 @@ struct MessageComposerView: View {
                                 ? MessageDesign.sendForeground
                                 : MessageDesign.muted(for: colorScheme)
                         )
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .modifier(MessageSendButtonSurface(canSend: canSend))
@@ -72,6 +73,7 @@ struct MessageComposerView: View {
             }
         }
         .padding(4)
+        .sensoryFeedback(.success, trigger: sendFeedbackTrigger)
         .onChange(of: isFocused) { _, value in focusChanged(value) }
         .onChange(of: selectedMediaItem) { _, item in
             guard let item else { return }
@@ -96,7 +98,7 @@ struct MessageComposerView: View {
             Image(systemName: isPreparingAttachment ? "hourglass" : "photo.on.rectangle.angled")
                 .font(AppFont.subheadline(weight: .semibold))
                 .foregroundStyle(MessageDesign.primary(for: colorScheme))
-                .frame(width: 34, height: 34)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .disabled(isPreparingAttachment || isSending)
@@ -112,7 +114,7 @@ struct MessageComposerView: View {
         let draftBeforeSending = draftMessage
         let content = draftBeforeSending.trimmingCharacters(in: .whitespacesAndNewlines)
         let attachment = pendingAttachment
-        guard (!content.isEmpty || attachment != nil), !isSending else { return }
+        guard !content.isEmpty || attachment != nil, !isSending else { return }
 
         isSending = true
         sendErrorMessage = nil
@@ -122,6 +124,7 @@ struct MessageComposerView: View {
             try await send(content, attachment, replyTo)
             clearPendingAttachment()
             cancelReply()
+            sendFeedbackTrigger += 1
         } catch is CancellationError {
             if draftMessage.isEmpty { draftMessage = draftBeforeSending }
         } catch {

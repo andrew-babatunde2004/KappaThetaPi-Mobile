@@ -4,8 +4,8 @@ import Observation
 @Observable
 class CalendarViewModel {
     var events: [CalendarEvent] = []
-    var isLoading = false 
-    var errorMessage: String? = nil
+    var isLoading = false
+    var errorMessage: String?
     var isShowingCachedEvents = false
     var cacheUpdatedAt: Date?
 

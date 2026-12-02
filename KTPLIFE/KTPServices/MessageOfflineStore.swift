@@ -339,6 +339,6 @@ func isOfflineTransportError(_ error: Error) -> Bool {
         .timedOut,
         .internationalRoamingOff,
         .dataNotAllowed,
-        .secureConnectionFailed,
+        .secureConnectionFailed
     ].contains(error.code)
 }

@@ -20,7 +20,7 @@ struct CheckInLink: Equatable {
     /// can legitimately arrive on either host.
     static let allowedHosts: Set<String> = [
         "ugaktp.com", "www.ugaktp.com",
-        "ktpgeorgia.com", "www.ktpgeorgia.com",
+        "ktpgeorgia.com", "www.ktpgeorgia.com"
     ]
 
     init?(url: URL) {

@@ -165,8 +165,7 @@ private struct CreateMeetingView: View {
                     if isLoadingMembers { ProgressView() }
                     ForEach(members) { member in
                         Button {
-                            if selectedMemberIDs.contains(member.id) { selectedMemberIDs.remove(member.id) }
-                            else { selectedMemberIDs.insert(member.id) }
+                            if selectedMemberIDs.contains(member.id) { selectedMemberIDs.remove(member.id) } else { selectedMemberIDs.insert(member.id) }
                         } label: {
                             HStack {
                                 Text(member.name).foregroundStyle(AppSystemColor.primaryLabel)
@@ -205,8 +204,7 @@ private struct CreateMeetingView: View {
             } else {
                 members = fetchedMembers.sorted { $0.name < $1.name }
             }
-        }
-        catch { errorMessage = "Members are temporarily unavailable. Please try again." }
+        } catch { errorMessage = "Members are temporarily unavailable. Please try again." }
     }
 
     @MainActor private func createMeeting() async {

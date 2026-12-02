@@ -871,7 +871,7 @@ extension KTPMessage {
             isRead: false,
             reactions: [
                 MessageReactionSummary(emoji: "👍", count: 2, reactedByCurrentUser: true),
-                MessageReactionSummary(emoji: "🎉", count: 1, reactedByCurrentUser: false),
+                MessageReactionSummary(emoji: "🎉", count: 1, reactedByCurrentUser: false)
             ]
         )
     ]

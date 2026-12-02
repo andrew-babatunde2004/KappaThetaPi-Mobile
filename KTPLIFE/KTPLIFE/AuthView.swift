@@ -11,7 +11,7 @@ struct AuthView: View {
 
     @Binding var email: String
     @Binding var password: String
- 
+
     let signIn: () -> Void
     let showSignup: () -> Void
     let showResetPassword: () -> Void

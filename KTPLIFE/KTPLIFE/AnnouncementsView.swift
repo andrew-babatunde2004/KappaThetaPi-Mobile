@@ -34,7 +34,7 @@ struct AnnouncementsView: View {
                         systemImage: "megaphone.fill"
                     )
                     .padding(.bottom, 22)
-                    
+
                     if isLoading {
                         AnnouncementStatusView(message: "Loading announcements...")
                     } else if let loadError {

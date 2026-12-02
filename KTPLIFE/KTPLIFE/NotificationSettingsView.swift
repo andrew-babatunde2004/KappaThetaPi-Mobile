@@ -31,6 +31,8 @@ struct NotificationSettingsView: View {
                     .disabled(isLoading || isSaving)
                 Toggle("Events", isOn: binding(for: \.eventsEnabled))
                     .disabled(isLoading || isSaving)
+                Toggle("Photos & Videos", isOn: binding(for: \.photosEnabled))
+                    .disabled(isLoading || isSaving)
             }
 
             Section {
@@ -50,6 +52,10 @@ struct NotificationSettingsView: View {
         }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
+        .tint(AppSystemColor.primaryLabel)
+        .listSectionSpacing(16)
+        .scrollContentBackground(.hidden)
+        .background(AppSystemColor.background)
         .task {
             await pushNotificationManager.refreshAuthorizationStatus()
             await loadPreferences()

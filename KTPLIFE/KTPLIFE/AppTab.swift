@@ -118,10 +118,6 @@ struct PageTheme {
       return AppSystemColor.background
     }
 
-    if AppAppearance.current == .dark {
-      return AppSystemColor.background
-    }
-
     return colorScheme == .dark ? darkModeBackground : lightModeBackground
   }
 

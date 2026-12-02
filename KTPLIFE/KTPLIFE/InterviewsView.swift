@@ -57,17 +57,14 @@ struct InterviewsView: View {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        do { schedules = try await apiService.fetchAvailableInterviews() }
-        catch is CancellationError { return }
-        catch { errorMessage = "Interview times are temporarily unavailable. Please try again." }
+        do { schedules = try await apiService.fetchAvailableInterviews() } catch is CancellationError { return } catch { errorMessage = "Interview times are temporarily unavailable. Please try again." }
     }
 
     @MainActor private func performAction(for slot: InterviewSlot) async {
         actionSlotID = slot.id
         defer { actionSlotID = nil }
         do {
-            if slot.mine, let bookingID = slot.bookingID { try await apiService.cancelInterview(bookingID: bookingID) }
-            else { try await apiService.bookInterview(slotID: slot.id) }
+            if slot.mine, let bookingID = slot.bookingID { try await apiService.cancelInterview(bookingID: bookingID) } else { try await apiService.bookInterview(slotID: slot.id) }
             await loadSchedules()
         } catch { errorMessage = slot.mine ? "Your interview could not be cancelled." : "That interview time is no longer available." }
     }

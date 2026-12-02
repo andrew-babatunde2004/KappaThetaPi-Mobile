@@ -46,7 +46,7 @@ struct CalendarView: View {
 
     private var visibleUpcomingEvents: [CalendarEvent] {
         let sameDayEvents = selectedDateEvents
-        if !sameDayEvents.isEmpty {
+        if userSelectedDate || !sameDayEvents.isEmpty {
             return sameDayEvents
         }
 
@@ -55,7 +55,23 @@ struct CalendarView: View {
 
     var body: some View {
         PageScaffold(showsPageHeader: false) {
-            VStack(spacing: 26) {
+            VStack {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text("Calendar").font(.largeTitle).bold()
+                        Text("Your chapter, together.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Today", systemImage: "calendar") {
+                        displayedMonth = Date()
+                        selectedDate = Date()
+                        userSelectedDate = true
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(CalendarDesign.accent)
+                }
+                .padding(.vertical)
+
                 CalendarMonthPanel(
                     displayedMonth: displayedMonth,
                     selectedDate: selectedDate,
@@ -63,6 +79,7 @@ struct CalendarView: View {
                     transitionDirection: monthTransitionDirection,
                     selectDate: { date in
                         selectedDate = date
+                        displayedMonth = date
                         userSelectedDate = true
                     },
                     previousMonth: showPreviousMonth,
@@ -73,6 +90,7 @@ struct CalendarView: View {
             }
             .frame(maxWidth: .infinity)
         }
+        .refreshable { await loadCalendarEvents() }
         .background(CalendarDesign.background(for: colorScheme))
         .task {
             loadAddedEventIDs()
@@ -109,8 +127,8 @@ struct CalendarView: View {
     private var upcomingSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             CalendarAgendaHeader(
-                eyebrow: selectedDateEvents.isEmpty ? "NEXT UP" : "SELECTED DAY",
-                title: selectedDateEvents.isEmpty
+                eyebrow: !userSelectedDate && selectedDateEvents.isEmpty ? "NEXT UP" : "SELECTED DAY",
+                title: !userSelectedDate && selectedDateEvents.isEmpty
                     ? "Upcoming"
                     : selectedDate.formatted(.dateTime.weekday(.wide).month(.wide).day())
             )
@@ -131,7 +149,7 @@ struct CalendarView: View {
                 )
             } else if visibleUpcomingEvents.isEmpty {
                 CalendarStatusRow(
-                    message: "No events scheduled.",
+                    message: userSelectedDate ? "No events on this day. Choose another date to see what’s planned." : "No upcoming events scheduled.",
                     systemImage: "calendar"
                 )
             } else {
@@ -310,7 +328,7 @@ private struct CalendarAgendaHeader: View {
                 .foregroundStyle(CalendarDesign.accent)
 
             Text(title)
-                .font(AppFont.title(18))
+                .font(.title3).bold()
                 .foregroundStyle(CalendarDesign.title(for: colorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
@@ -375,7 +393,7 @@ private struct CalendarMonthPanel: View {
                         .foregroundStyle(CalendarDesign.accent)
 
                     Text(monthTitle)
-                        .font(AppFont.largeTitle(monthTitleSize))
+                        .font(.title).bold()
                         .foregroundStyle(CalendarDesign.title(for: colorScheme))
                 }
 
@@ -428,13 +446,13 @@ private struct CalendarMonthPanel: View {
         .padding(20)
         .background(
             CalendarDesign.element(for: colorScheme),
-            in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+            in: .rect(cornerRadius: 16)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(CalendarDesign.border(for: colorScheme).opacity(0.32), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 7)
+
     }
 
     private var eventMetadataByDay: [Date: CalendarDayEventMetadata] {
@@ -587,7 +605,7 @@ private struct CalendarEventRow: View {
                     .textCase(.uppercase)
 
                 Text(event.startDate.formatted(.dateTime.day()))
-                    .font(AppFont.title(18))
+                    .font(.title3).bold()
             }
             .foregroundStyle(accent)
             .frame(width: 56, height: 60)
@@ -912,12 +930,10 @@ private struct CalendarDayEventMetadata {
 }
 
 private enum CalendarDesign {
-    static let accent = AppSystemColor.primaryLabel
+    static let accent = Color(red: 0.039, green: 0.400, blue: 0.761)
 
     static let dotColors = [
-        AppSystemColor.primaryLabel,
-        AppSystemColor.secondaryLabel,
-        Color(uiColor: .tertiaryLabel)
+        accent
     ]
 
     static func background(for colorScheme: ColorScheme) -> Color {
@@ -949,7 +965,7 @@ private enum CalendarDesign {
     }
 
     static func selectedText(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? .black : .white
+        .white
     }
 }
 

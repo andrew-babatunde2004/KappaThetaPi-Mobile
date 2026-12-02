@@ -136,7 +136,7 @@ final class EventReminderScheduler {
         content.sound = .default
         content.userInfo = [
             "type": "\(item.type)_reminder",
-            "\(item.type)_id": item.id,
+            "\(item.type)_id": item.id
         ]
 
         let components = Calendar.current.dateComponents(

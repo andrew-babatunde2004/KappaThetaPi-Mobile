@@ -382,7 +382,7 @@ final class KTPAPIService {
             fields: [
                 "recipient_id": userId,
                 "body": body,
-                "reply_to_id": replyToMessageID,
+                "reply_to_id": replyToMessageID
             ],
             file: attachment
         )
@@ -703,7 +703,7 @@ final class KTPAPIService {
             method: "POST",
             fields: [
                 "body": body,
-                "reply_to_id": replyToMessageID,
+                "reply_to_id": replyToMessageID
             ],
             file: attachment
         )
@@ -880,7 +880,7 @@ final class KTPAPIService {
                 "title": "Chapter highlight",
                 "alt_text": "Chapter highlight",
                 "audience": audience,
-                "is_active": "true",
+                "is_active": "true"
             ],
             file: file
         )

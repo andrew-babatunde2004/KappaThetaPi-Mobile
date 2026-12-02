@@ -110,6 +110,15 @@ class PhotoService {
         return try decoder.decode(PhotoItem.self, from: responseData)
     }
 
+    func notifyUpload(photoIDs: [String]) async throws {
+        guard !photoIDs.isEmpty else { return }
+        var request = URLRequest(url: baseURL.appendingPathComponent("photos/notify-upload"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["photo_ids": photoIDs])
+        _ = try await fetchProtectedData(for: request, logLabel: "notify photo upload")
+    }
+
     func deletePhoto(id: String) async throws {
         var request = URLRequest(url: baseURL.appendingPathComponent("photos").appendingPathComponent(id))
         request.httpMethod = "DELETE"

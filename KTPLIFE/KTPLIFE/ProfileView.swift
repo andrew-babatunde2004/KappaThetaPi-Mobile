@@ -15,19 +15,7 @@ struct ProfileView: View {
     @EnvironmentObject private var avatarRepository: AvatarRepository
     @AppStorage(AppAppearance.storageKey) private var appearanceRawValue = AppAppearance.system.rawValue
     @State private var profile: UserProfile?
-    @State private var firstName = ""
-    @State private var lastName = ""
-    @State private var major = ""
-    @State private var graduationYear = ""
-    @State private var dateOfBirth = ""
-    @State private var phone = ""
-    @State private var email = ""
-    @State private var personalEmail = ""
-    @State private var linkedinURL = ""
-    @State private var pledgeClass = ""
-    @State private var aboutMe = ""
     @State private var isLoading = true
-    @State private var isSaving = false
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var profilePhotoPreview: UIImage?
     @State private var isUpdatingProfilePhoto = false
@@ -72,14 +60,6 @@ struct ProfileView: View {
                     Button("Close") { dismiss() }
                 }
 
-                if profile != nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(isSaving ? "Saving..." : "Save") {
-                            Task { await saveProfile() }
-                        }
-                        .disabled(isSaving || isDeletingAccount)
-                    }
-                }
             }
         }
         // Profile is presented in its own full-screen hosting controller. Apply
@@ -105,9 +85,9 @@ struct ProfileView: View {
     private var profileForm: some View {
         Form {
             Section {
-                VStack(spacing: 12) {
+                HStack(spacing: 16) {
                     ZStack(alignment: .bottomTrailing) {
-                        CurrentUserAvatarView(size: 92, previewImage: profilePhotoPreview)
+                        CurrentUserAvatarView(size: 72, previewImage: profilePhotoPreview)
 
                         PhotosPicker(
                             selection: $selectedProfilePhoto,
@@ -116,112 +96,53 @@ struct ProfileView: View {
                         ) {
                             Image(systemName: isUpdatingProfilePhoto ? "hourglass" : "camera.fill")
                                 .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppSystemColor.primaryLabel)
                                 .frame(width: 30, height: 30)
-                                .background(AppSurfaceColor.primaryControl, in: Circle())
+                                .background(AppSystemColor.insetBackground, in: Circle())
                                 .overlay {
                                     Circle().stroke(AppSystemColor.elevatedBackground, lineWidth: 2)
                                 }
                         }
                         .buttonStyle(.plain)
-                        .disabled(isUpdatingProfilePhoto || isSaving)
+                        .disabled(isUpdatingProfilePhoto)
                         .accessibilityLabel(isUpdatingProfilePhoto ? "Updating profile picture" : "Change profile picture")
                     }
 
-                    Text(profile?.displayName ?? "KTP Member")
-                        .font(AppFont.title(24))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(profile?.displayName ?? "KTP Member")
+                            .font(AppFont.headline())
+                            .foregroundStyle(AppSystemColor.primaryLabel)
 
-                    if let username = profile?.username?.nonEmptyTrimmed {
-                        Text("@\(username)")
-                            .font(AppFont.footnote())
-                            .foregroundStyle(.secondary)
+                        if let username = profile?.username?.nonEmptyTrimmed {
+                            Text("@\(username)")
+                                .font(AppFont.footnote())
+                                .foregroundStyle(AppSystemColor.secondaryLabel)
+                        }
                     }
+                    Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .appElevatedSurface(radius: 28)
+                .padding(.vertical, 10)
             } header: {
                 Text("My Account")
-                    .font(AppFont.title(22))
-                    .foregroundStyle(AppSystemColor.primaryLabel)
                     .textCase(nil)
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-            .listRowBackground(Color.clear)
+            .listRowBackground(AppSystemColor.elevatedBackground)
 
-            Section {
-                VStack(alignment: .leading, spacing: 18) {
-                    profileField(title: "First name") {
-                        TextField("First name", text: $firstName)
-                            .textContentType(.givenName)
+            Section("Profile") {
+                NavigationLink {
+                    if let profile {
+                        EditProfileView(profile: profile, apiService: apiService) { updatedProfile in
+                            authManager.updateCurrentUserProfile(updatedProfile)
+                            self.profile = updatedProfile
+                        }
                     }
-                    profileField(title: "Last name") {
-                        TextField("Last name", text: $lastName)
-                            .textContentType(.familyName)
-                    }
-                    profileField(title: "Major") {
-                        TextField("Major or program", text: $major)
-                    }
-                    profileField(title: "Graduation year") {
-                        TextField("e.g. 2027", text: $graduationYear)
-                            .keyboardType(.numberPad)
-                    }
-                    profileField(title: "Pledge class") {
-                        TextField("Pledge class", text: $pledgeClass)
-                    }
-                    profileField(title: "Date of birth") {
-                        TextField("MM/DD/YYYY", text: $dateOfBirth)
-                            .textContentType(.birthdate)
-                            .keyboardType(.numbersAndPunctuation)
-                    }
-                    profileField(title: "Phone") {
-                        TextField("Phone number", text: $phone)
-                            .textContentType(.telephoneNumber)
-                            .keyboardType(.phonePad)
-                    }
-                    profileField(title: "UGA email") {
-                        TextField("name@uga.edu", text: $email)
-                            .textContentType(.emailAddress)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                    }
-                    profileField(title: "Personal email") {
-                        TextField("Personal email", text: $personalEmail)
-                            .textContentType(.emailAddress)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                    }
-                    profileField(title: "LinkedIn") {
-                        TextField("linkedin.com/in/username", text: $linkedinURL)
-                            .textContentType(.URL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        profileFieldHeader("About me")
-
-                        TextEditor(text: $aboutMe)
-                            .frame(minHeight: 120)
-                            .padding(8)
-                            .scrollContentBackground(.hidden)
-                            .background(AppSystemColor.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .onChange(of: aboutMe) { _, value in
-                                if value.count > 600 {
-                                    aboutMe = String(value.prefix(600))
-                                }
-                            }
-
-                        Text("\(aboutMe.count)/600")
-                            .font(AppFont.caption())
-                            .foregroundStyle(AppSystemColor.secondaryLabel)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+                } label: {
+                    SettingsRowLabel(
+                        title: "Edit Profile",
+                        subtitle: "Personal, school, and contact details",
+                        systemImage: "person.crop.circle"
+                    )
                 }
-                .padding(.vertical, 6)
-            } header: {
-                Label("Profile Details", systemImage: "person.text.rectangle")
             }
             .listRowBackground(AppSystemColor.elevatedBackground)
 
@@ -350,8 +271,11 @@ struct ProfileView: View {
                         dismiss()
                     }
                 } label: {
-                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    SettingsRowLabel(
+                        title: "Sign Out",
+                        subtitle: "Leave this device signed out",
+                        systemImage: "rectangle.portrait.and.arrow.right"
+                    )
                 }
                 .disabled(isDeletingAccount)
                 .frame(maxWidth: .infinity)
@@ -359,19 +283,20 @@ struct ProfileView: View {
                 Button(role: .destructive) {
                     showsDeleteAccountConfirmation = true
                 } label: {
-                    Label(
-                        isDeletingAccount ? "Deleting Account..." : "Delete Account",
-                        systemImage: "trash"
+                    SettingsRowLabel(
+                        title: isDeletingAccount ? "Deleting Account..." : "Delete Account",
+                        subtitle: "Permanently remove your profile",
+                        systemImage: "trash",
+                        isDestructive: true
                     )
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .disabled(isDeletingAccount)
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(AppSystemColor.elevatedBackground)
         }
-        .tint(AppSurfaceColor.primaryControl)
-        .listSectionSpacing(20)
+        .tint(AppSystemColor.primaryLabel)
+        .listSectionSpacing(16)
         .scrollContentBackground(.hidden)
         .background(AppSystemColor.background)
         .onChange(of: selectedProfilePhoto) { _, item in
@@ -424,39 +349,6 @@ struct ProfileView: View {
     }
 
     @MainActor
-    private func saveProfile() async {
-        guard !isSaving else { return }
-        isSaving = true
-        errorMessage = nil
-
-        let request = UpdateUserProfileRequest(
-            preferredName: nil,
-            firstName: firstName.nonEmptyTrimmed,
-            lastName: lastName.nonEmptyTrimmed,
-            dateOfBirth: requestBirthdate(from: dateOfBirth),
-            major: major.nonEmptyTrimmed,
-            graduationDate: graduationYear.nonEmptyTrimmed,
-            phone: phone.nonEmptyTrimmed,
-            email: email.nonEmptyTrimmed,
-            personalEmail: personalEmail.nonEmptyTrimmed,
-            linkedinURL: linkedinURL.nonEmptyTrimmed,
-            pledgeClass: pledgeClass.nonEmptyTrimmed,
-            aboutMe: aboutMe.nonEmptyTrimmed
-        )
-
-        do {
-            let updatedProfile = try await apiService.updateCurrentUserProfile(request)
-            authManager.updateCurrentUserProfile(updatedProfile)
-            apply(updatedProfile)
-            dismiss()
-        } catch {
-            errorMessage = "Could not save your profile. \(error.localizedDescription)"
-        }
-
-        isSaving = false
-    }
-
-    @MainActor
     private func deleteAccount() async {
         guard !isDeletingAccount else { return }
         isDeletingAccount = true
@@ -475,17 +367,6 @@ struct ProfileView: View {
 
     private func apply(_ profile: UserProfile) {
         self.profile = profile
-        firstName = profile.firstName ?? ""
-        lastName = profile.lastName ?? ""
-        major = profile.major ?? ""
-        graduationYear = profile.graduationYear ?? ""
-        dateOfBirth = displayBirthdate(profile.dateOfBirth)
-        phone = profile.phone ?? ""
-        email = profile.email ?? ""
-        personalEmail = profile.personalEmail ?? ""
-        linkedinURL = profile.linkedinURL ?? ""
-        pledgeClass = profile.pledgeClass ?? ""
-        aboutMe = profile.aboutMe ?? ""
     }
 
     @MainActor
@@ -527,88 +408,33 @@ struct ProfileView: View {
         }
     }
 
-    @ViewBuilder
-    private func profileField<Content: View>(
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            profileFieldHeader(title)
-            content()
-                .padding(.horizontal, 12)
-                .padding(.vertical, 11)
-                .background(AppSystemColor.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-    }
-
-    private func profileFieldHeader(_ title: String) -> some View {
-        Text(title.uppercased())
-            .font(AppFont.caption(weight: .semibold))
-            .tracking(0.8)
-            .foregroundStyle(AppSystemColor.secondaryLabel)
-    }
-
-    private func displayBirthdate(_ rawValue: String?) -> String {
-        guard let rawValue = rawValue?.nonEmptyTrimmed else { return "" }
-        let dateOnlyValue = String(rawValue.prefix(10))
-        guard let date = ProfileDateFormatters.api.date(from: dateOnlyValue) else { return rawValue }
-        return ProfileDateFormatters.display.string(from: date)
-    }
-
-    private func requestBirthdate(from displayValue: String) -> String? {
-        guard let value = displayValue.nonEmptyTrimmed else { return nil }
-
-        if let date = ProfileDateFormatters.display.date(from: value) {
-            return ProfileDateFormatters.api.string(from: date)
-        }
-
-        let dateOnlyValue = String(value.prefix(10))
-        if let date = ProfileDateFormatters.api.date(from: dateOnlyValue) {
-            return ProfileDateFormatters.api.string(from: date)
-        }
-
-        return value
-    }
 }
 
 private struct SettingsRowLabel: View {
     let title: String
     let subtitle: String
     let systemImage: String
+    var isDestructive = false
 
     var body: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 12) {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppSystemColor.background)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(isDestructive ? Color.red : AppSystemColor.primaryLabel)
                 .frame(width: 34, height: 34)
-                .background(AppSystemColor.primaryLabel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(AppSystemColor.insetBackground, in: .rect(cornerRadius: 9))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(AppFont.subheadline(weight: .semibold))
-                    .foregroundStyle(AppSystemColor.primaryLabel)
+                    .foregroundStyle(isDestructive ? Color.red : AppSystemColor.primaryLabel)
 
                 Text(subtitle)
                     .font(AppFont.caption())
                     .foregroundStyle(AppSystemColor.secondaryLabel)
             }
         }
-        .padding(.vertical, 4)
-    }
-}
-
-private enum ProfileDateFormatters {
-    static let api: DateFormatter = makeFormatter("yyyy-MM-dd")
-    static let display: DateFormatter = makeFormatter("MM/dd/yyyy")
-
-    private static func makeFormatter(_ format: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = format
-        return formatter
+        .padding(.vertical, 3)
     }
 }
 
@@ -657,19 +483,10 @@ private struct AppearanceSettingsView: View {
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: appearance.systemImage)
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(
-                                    appearance == selectedAppearance
-                                        ? AppSystemColor.background
-                                        : AppSystemColor.primaryLabel
-                                )
-                                .frame(width: 38, height: 38)
-                                .background(
-                                    appearance == selectedAppearance
-                                        ? AppSystemColor.primaryLabel
-                                        : AppSystemColor.insetBackground,
-                                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                )
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(AppSystemColor.primaryLabel)
+                                .frame(width: 34, height: 34)
+                                .background(AppSystemColor.insetBackground, in: .rect(cornerRadius: 9))
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(appearance.title)
@@ -688,12 +505,12 @@ private struct AppearanceSettingsView: View {
                                 .font(.system(size: 20, weight: .semibold))
                                 .foregroundStyle(
                                     appearance == selectedAppearance
-                                        ? AppSurfaceColor.primaryControl
+                                        ? AppSystemColor.primaryLabel
                                         : AppSystemColor.secondaryLabel.opacity(0.5)
                                 )
                         }
                         .contentShape(Rectangle())
-                        .padding(.vertical, 5)
+                        .padding(.vertical, 3)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(appearance == selectedAppearance ? .isSelected : [])
@@ -713,13 +530,13 @@ private struct AppearanceSettingsView: View {
                     }
                 } icon: {
                     Image(systemName: "iphone.gen3")
-                        .foregroundStyle(AppSurfaceColor.primaryControl)
+                        .foregroundStyle(AppSystemColor.primaryLabel)
                 }
             }
             .listRowBackground(AppSystemColor.elevatedBackground)
         }
-        .tint(AppSurfaceColor.primaryControl)
-        .listSectionSpacing(20)
+        .tint(AppSystemColor.primaryLabel)
+        .listSectionSpacing(16)
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden)

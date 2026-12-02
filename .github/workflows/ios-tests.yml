@@ -1,0 +1,29 @@
+name: iOS tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.5.app/Contents/Developer
+      - name: Run simulator tests
+        run: >-
+          xcodebuild test
+          -project KTPLIFE/KTPLIFE.xcodeproj
+          -scheme KTPLIFE
+          -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+          -derivedDataPath DerivedData
+          CODE_SIGNING_ALLOWED=NO

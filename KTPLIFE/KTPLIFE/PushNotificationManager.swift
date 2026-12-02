@@ -144,6 +144,8 @@ final class PushNotificationManager: NSObject, ObservableObject {
             }
         case "interview":
             pendingDestination = .interview
+        case "photo":
+            pendingDestination = .photos
         default:
             break
         }

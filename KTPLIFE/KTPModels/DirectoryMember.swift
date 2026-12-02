@@ -218,7 +218,7 @@ extension DirectoryMember {
         DirectoryMember(id: "2", name: "Maya Patel", role: "Data Science Track", year: "2026", group: .active),
         DirectoryMember(id: "3", name: "Chris Nguyen", role: "New Member", year: "2028", group: .pledge),
         DirectoryMember(id: "4", name: "Sam Rivera", role: "President", year: "2026", group: .eboard),
-        DirectoryMember(id: "5", name: "Morgan Chen", role: "Software Engineer", year: "Alum", group: .alumni),
+        DirectoryMember(id: "5", name: "Morgan Chen", role: "Software Engineer", year: "Alum", group: .alumni)
     ]
 }
 #endif

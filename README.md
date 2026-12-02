@@ -46,6 +46,7 @@ Native iOS app for the UGA Kappa Theta Pi chapter. The app talks to the producti
 | `KTPLIFE/KTPServices/CalendarNetwork.swift` | Fetches `/events` |
 | `KTPLIFE/KTPModels/DirectoryMember.swift` | Swift model matching member JSON. Its `email` decodes from `email`, then `email_address`, then `personal_email` — see [Alumni have no UGA email](#alumni-have-no-uga-email) before shortening that chain |
 | `KTPLIFE/KTPLIFE/ContentView.swift` | Routes the app between SSO login, profile completion, and the main shell |
+| `docs/message-views.md` | Maps each message view after the inbox and conversation split, including UI changes |
 
 ### API contract
 
@@ -380,3 +381,17 @@ Eboard members can review the backend-authorized queue from **Profile → Review
 - To use a downloaded font, add the `.ttf` or `.otf` files to `KTPLIFE/KTPLIFE`, make sure the `KTPLIFE` target is checked, add the file names under `Fonts provided by application` in `Info.plist`, then replace the PostScript names in `AppFont.regularName`, `mediumName`, `semiboldName`, and `boldName`.
 - The font name used in `AppTypography.swift` must be the font's internal PostScript name, not necessarily the file name.
 - The app tab bar may still use `.system(...)` for SF Symbol sizing.
+
+### iOS tests and GitHub CI
+
+The shared `KTPLIFE` scheme contains the `KTPLIFETests` unit-test target. Run the same simulator test job locally with:
+
+```sh
+xcodebuild test \
+  -project KTPLIFE/KTPLIFE.xcodeproj \
+  -scheme KTPLIFE \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+GitHub Actions runs this command on pushes to `main` and pull requests. To enable it, commit `.github/workflows/ios-tests.yml` and the test target, push the branch to GitHub, and open a pull request. GitHub Actions is enabled automatically unless repository Actions settings disable it. Once the workflow has run, require **iOS tests / test** under **Settings → Branches → Branch protection rules → Require status checks to pass before merging**. The CI job does not need API credentials because the unit tests use local JSON fixtures.

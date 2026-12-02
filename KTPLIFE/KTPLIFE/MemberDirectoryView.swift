@@ -11,6 +11,7 @@ struct MemberDirectoryView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @State private var directorySearchText = ""
+    @State private var selectedGroup: MemberGroup?
     @State private var directoryMembers: [DirectoryMember] = []
     @State private var filteredDirectoryMembers: [DirectoryMember] = []
     @State private var isLoadingDirectory = false
@@ -37,13 +38,40 @@ struct MemberDirectoryView: View {
             try await authManager.validAccessToken()
         })
     }
-    
+
     var body: some View {
         let service = apiService
 
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 16) {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Find your people")
+                        .font(.system(.largeTitle, design: .default, weight: .bold))
+                        .foregroundStyle(DirectoryDesign.primary(for: colorScheme))
+                    Text("Connect with members across the chapter")
+                        .font(.subheadline)
+                        .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                }
+                .padding(.top, 12)
+
                 DirectorySearchBar(searchText: $directorySearchText)
+
+                DirectoryGroupFilters(
+                    groups: availableGroups,
+                    selectedGroup: $selectedGroup
+                )
+
+                HStack {
+                    Text("Members")
+                        .font(.headline)
+                    Spacer()
+                    if !isLoadingDirectory && directoryLoadError == nil {
+                        Text(filteredDirectoryMembers.count, format: .number)
+                            .font(.subheadline)
+                            .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                    }
+                }
+                .foregroundStyle(DirectoryDesign.primary(for: colorScheme))
 
                 if isLoadingDirectory {
                     DirectoryStatusCard(message: "Loading directory...")
@@ -64,17 +92,22 @@ struct MemberDirectoryView: View {
                                 messageMember: messageMember,
                                 selectMember: { selectedMember = member }
                             )
-
-                            if member.id != filteredDirectoryMembers.last?.id {
-                                Divider()
-                                    .padding(.leading, 60)
-                            }
                         }
+                    }
+                    .background(DirectoryDesign.cardBackground(for: colorScheme), in: .rect(cornerRadius: 16))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(DirectoryDesign.divider(for: colorScheme), lineWidth: 1)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 28)
         }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(DirectoryDesign.canvas(for: colorScheme))
         .task {
             await loadDirectoryMembers()
         }
@@ -82,6 +115,12 @@ struct MemberDirectoryView: View {
             updateFilteredDirectoryMembers()
         }
         .onChange(of: allowedGroups) { _, _ in
+            if let selectedGroup, !availableGroups.contains(selectedGroup) {
+                self.selectedGroup = nil
+            }
+            updateFilteredDirectoryMembers()
+        }
+        .onChange(of: selectedGroup) { _, _ in
             updateFilteredDirectoryMembers()
         }
         .sheet(item: $selectedMember) { member in
@@ -104,16 +143,22 @@ struct MemberDirectoryView: View {
     private func updateFilteredDirectoryMembers() {
         let query = directorySearchText
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
 
         filteredDirectoryMembers = directoryMembers.filter { member in
             guard allowedGroups?.contains(member.group) ?? true else { return false }
+            guard selectedGroup == nil || member.group == selectedGroup else { return false }
             guard !query.isEmpty else { return true }
 
-            return member.name.lowercased().contains(query) ||
-                member.role.lowercased().contains(query) ||
-                member.group.title.lowercased().contains(query) ||
-                (member.year?.lowercased().contains(query) ?? false)
+            return member.name.localizedStandardContains(query) ||
+                member.role.localizedStandardContains(query) ||
+                member.group.title.localizedStandardContains(query) ||
+                (member.year?.localizedStandardContains(query) ?? false)
+        }
+    }
+
+    private var availableGroups: [MemberGroup] {
+        MemberGroup.allCases.filter { group in
+            (allowedGroups?.contains(group) ?? true) && directoryMembers.contains { $0.group == group }
         }
     }
 
@@ -131,10 +176,10 @@ struct MemberDirectoryView: View {
             return
         }
 #endif
-        
+
         isLoadingDirectory = true
         directoryLoadError = nil
-        
+
         do {
             if authManager.currentUserGroup == .rush {
                 // The server's leadership response can include chairs. Rushees see
@@ -149,7 +194,7 @@ struct MemberDirectoryView: View {
             replaceDirectoryMembers(with: [])
             directoryLoadError = directoryErrorMessage(for: error)
         }
-        
+
         isLoadingDirectory = false
     }
 
@@ -202,49 +247,99 @@ struct MemberDirectoryView: View {
         return "Could not load directory from the KTP API. \(error.localizedDescription)"
     }
 }
-    
+
     private struct DirectorySearchBar: View {
         @Environment(\.colorScheme) private var colorScheme
         @Binding var searchText: String
-        
+
         var body: some View {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.body)
                     .foregroundStyle(DirectoryDesign.searchIcon(for: colorScheme))
-                
-                TextField(
-                    "",
-                    text: $searchText,
-                    prompt: Text("Search").foregroundStyle(DirectoryDesign.placeholder(for: colorScheme))
-                )
-                .font(AppFont.subheadline())
+
+                TextField("Search members", text: $searchText)
+                .font(.subheadline)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .foregroundStyle(DirectoryDesign.primary(for: colorScheme))
+
+                if !searchText.isEmpty {
+                    Button("Clear search", systemImage: "xmark.circle.fill") {
+                        searchText = ""
+                    }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                }
             }
-            .padding(.horizontal, 16)
-            .frame(height: 48)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
             .background(
                 DirectoryDesign.searchBackground(for: colorScheme),
-                in: RoundedRectangle(cornerRadius: 17, style: .continuous)
+                in: .capsule
+            )
+        }
+    }
+
+    private struct DirectoryGroupFilters: View {
+        @Environment(\.colorScheme) private var colorScheme
+        let groups: [MemberGroup]
+        @Binding var selectedGroup: MemberGroup?
+
+        var body: some View {
+            if groups.count > 1 {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        filterButton("All", group: nil)
+                        ForEach(groups) { group in
+                            filterButton(group.title, group: group)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+
+        private func filterButton(_ title: String, group: MemberGroup?) -> some View {
+            let isSelected = selectedGroup == group
+            return Button(title) {
+                selectedGroup = group
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? .white : DirectoryDesign.blue(for: colorScheme))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(
+                isSelected ? DirectoryDesign.blue(for: colorScheme) : DirectoryDesign.cardBackground(for: colorScheme),
+                in: .capsule
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
-                    .stroke(AppSystemColor.separator.opacity(0.32), lineWidth: 1)
+                Capsule().strokeBorder(DirectoryDesign.blue(for: colorScheme).opacity(0.55), lineWidth: 1)
             }
         }
     }
-    
+
     private struct DirectoryStatusCard: View {
         @Environment(\.colorScheme) private var colorScheme
         let message: String
-        
+
         var body: some View {
-            AppStatusSurface(message: message, systemImage: "person.2.slash")
+            VStack(spacing: 12) {
+                Image(systemName: "person.2.slash")
+                    .font(.title2)
+                    .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(24)
+            .background(DirectoryDesign.cardBackground(for: colorScheme), in: .rect(cornerRadius: 16))
         }
     }
-    
+
     private struct DirectoryMemberCard: View {
         @Environment(\.colorScheme) private var colorScheme
         @Environment(\.openURL) private var openURL
@@ -263,76 +358,84 @@ struct MemberDirectoryView: View {
             return value.isEmpty ? "KT" : value
         }
 
-        private var detailLine: String {
-            guard let year = member.year?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !year.isEmpty else {
-                return member.role
-            }
-
-            return "\(member.role) '\(year.suffix(2))"
-        }
-
         var body: some View {
-            HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 Button(action: selectMember) {
-                    HStack(alignment: .center, spacing: 12) {
-                        DirectoryProfilePictureView(member: member, apiService: apiService, initials: initials, size: 46)
-                            .frame(width: 46, height: 46)
+                    HStack(alignment: .top, spacing: 12) {
+                        DirectoryProfilePictureView(
+                            member: member,
+                            apiService: apiService,
+                            initials: initials,
+                            size: 56
+                        )
+                            .frame(width: 56, height: 56)
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(member.name)
-                                .font(AppFont.headline())
+                                .font(.headline)
                                 .foregroundStyle(DirectoryDesign.name(for: colorScheme))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
-                            Text(detailLine)
-                                .font(AppFont.footnote())
-                                .foregroundStyle(DirectoryDesign.primary(for: colorScheme))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
+                            Text(member.role)
+                                .font(.subheadline)
+                                .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                                .lineLimit(2)
 
+                            if let year = member.year?.nonEmptyTrimmed {
+                                Text(year.allSatisfy(\.isNumber) ? "Class of \(year)" : year)
+                                    .font(.caption)
+                                    .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                            }
                         }
-
                         Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
                     }
                 }
                 .buttonStyle(.plain)
-                .contentShape(Rectangle())
+                .accessibilityLabel("View \(member.name)'s profile")
 
-                HStack(spacing: 14) {
-                    DirectoryMemberActionButton(
-                        systemImage: "message.fill",
-                        label: "Message \(member.name)",
-                        action: { messageMember(member) }
-                    )
+                HStack(spacing: 10) {
+                    Text(member.group.title)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                        .lineLimit(1)
 
-                    DirectoryMemberActionButton(
-                        systemImage: "envelope.fill",
-                        label: "Email \(member.name)",
-                        isEnabled: mailURL != nil,
-                        action: {
-                            if let mailURL {
-                                openURL(mailURL)
-                            }
+                    Spacer(minLength: 0)
+
+                    if let mailURL {
+                        DirectoryMemberActionButton(systemImage: "envelope", label: "Email \(member.name)") {
+                            openURL(mailURL)
                         }
-                    )
+                    }
 
-                    DirectoryMemberActionButton(
-                        assetName: "Linkedin",
-                        label: "Open \(member.name)'s LinkedIn",
-                        isEnabled: member.linkedInProfileURL != nil,
-                        action: {
-                            if let linkedInURL = member.linkedInProfileURL {
-                                openURL(linkedInURL)
-                            }
+                    if let linkedInURL = member.linkedInProfileURL {
+                        DirectoryMemberActionButton(assetName: "Linkedin", label: "Open \(member.name)'s LinkedIn") {
+                            openURL(linkedInURL)
                         }
-                    )
+                    }
+
+                    Button("Message", systemImage: "message") {
+                        messageMember(member)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .overlay {
+                        Capsule().strokeBorder(DirectoryDesign.blue(for: colorScheme), lineWidth: 1)
+                    }
                 }
             }
-            .padding(.horizontal, 2)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(DirectoryDesign.divider(for: colorScheme))
+                    .frame(height: 1)
+                    .padding(.leading, 84)
+            }
         }
 
         private var mailURL: URL? {
@@ -347,10 +450,9 @@ struct MemberDirectoryView: View {
 
     private struct DirectoryMemberActionButton: View {
         @Environment(\.colorScheme) private var colorScheme
-        var systemImage: String? = nil
-        var assetName: String? = nil
+        var systemImage: String?
+        var assetName: String?
         let label: String
-        var isEnabled = true
         let action: () -> Void
 
         var body: some View {
@@ -361,19 +463,20 @@ struct MemberDirectoryView: View {
                             .renderingMode(.template)
                             .resizable()
                             .scaledToFit()
-                            .foregroundStyle(DirectoryDesign.actionIcon(for: colorScheme))
-                            .padding(9)
+                            .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+                            .padding(10)
                     } else if let systemImage {
                         Image(systemName: systemImage)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(DirectoryDesign.actionIcon(for: colorScheme))
+                            .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
                     }
                 }
-                .frame(width: 34, height: 40)
+                .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .disabled(!isEnabled)
-            .opacity(isEnabled ? 1 : 0.42)
+            .overlay {
+                Circle().strokeBorder(DirectoryDesign.divider(for: colorScheme), lineWidth: 1)
+            }
             .accessibilityLabel(label)
         }
     }
@@ -449,7 +552,7 @@ struct MemberDirectoryView: View {
 
         var body: some View {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 16) {
                     profileHeader
                     communicationActions
 
@@ -475,20 +578,19 @@ struct MemberDirectoryView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(AppSystemColor.background)
                         }
                     }
 
                     moderationActions
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 22)
-                .padding(.top, 18)
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
                 .padding(.bottom, 44)
             }
             .navigationTitle("Member Profile")
             .navigationBarTitleDisplayMode(.inline)
-            .background(AppSystemColor.background)
+            .background(DirectoryDesign.canvas(for: colorScheme))
             .sheet(item: $reportTarget) { target in
                 ReportContentSheet(target: target)
             }
@@ -505,38 +607,70 @@ struct MemberDirectoryView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("They will not be able to start new direct messages with you, and their messages will be hidden from your conversation and group-chat views.")
+                Text(
+                    "They will not be able to start new direct messages with you. " +
+                    "Their messages will be hidden from your conversation and group-chat views."
+                )
             }
         }
 
         private var profileHeader: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                DirectoryProfilePictureView(member: member, apiService: apiService, initials: initials, size: 122)
-                    .frame(width: 122, height: 122)
+            VStack(alignment: .leading, spacing: 0) {
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                DirectoryDesign.blue(for: colorScheme),
+                                DirectoryDesign.blue(for: colorScheme).opacity(0.55)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(height: 86)
 
-                Text(member.name)
-                    .font(AppFont.largeTitle(32))
-                    .foregroundStyle(DirectoryDesign.name(for: colorScheme))
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 7) {
+                    DirectoryProfilePictureView(member: member, apiService: apiService, initials: initials, size: 88)
+                        .frame(width: 88, height: 88)
+                        .overlay {
+                            Circle().strokeBorder(DirectoryDesign.cardBackground(for: colorScheme), lineWidth: 3)
+                        }
+                        .padding(.top, -42)
 
-                Text(member.role)
-                    .font(AppFont.subheadline(weight: .semibold))
-                    .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
-                    .multilineTextAlignment(.leading)
+                    Text(member.name)
+                        .font(.title2.bold())
+                        .foregroundStyle(DirectoryDesign.name(for: colorScheme))
 
-                if let username = member.username?.nonEmptyTrimmed {
-                    Text("@\(username)")
-                        .font(AppFont.footnote())
+                    Text(member.role)
+                        .font(.subheadline)
                         .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Text(member.group.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(DirectoryDesign.blue(for: colorScheme))
+
+                    if let username = member.username?.nonEmptyTrimmed {
+                        Text("@\(username)")
+                            .font(.caption)
+                            .foregroundStyle(DirectoryDesign.secondary(for: colorScheme))
+                    }
                 }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 20)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DirectoryDesign.cardBackground(for: colorScheme), in: .rect(cornerRadius: 16))
+            .clipShape(.rect(cornerRadius: 16))
         }
 
         private var communicationActions: some View {
             HStack(spacing: 10) {
-                profileAction("Message", systemImage: "message.fill", isEnabled: !isBlocked && !isUpdatingBlock) {
+                profileAction(
+                    "Message",
+                    systemImage: "message.fill",
+                    isPrimary: true,
+                    isEnabled: !isBlocked && !isUpdatingBlock
+                ) {
                     messageMember(member)
                 }
 
@@ -555,37 +689,39 @@ struct MemberDirectoryView: View {
             _ title: String,
             systemImage: String? = nil,
             assetName: String? = nil,
+            isPrimary: Bool = false,
             isEnabled: Bool,
             action: @escaping () -> Void
         ) -> some View {
             Button(action: action) {
-                VStack(spacing: 7) {
+                HStack(spacing: 7) {
                     Group {
                         if let assetName {
                             Image(assetName)
                                 .renderingMode(.template)
                                 .resizable()
                                 .scaledToFit()
-                                .foregroundStyle(AppSystemColor.primaryLabel)
+                                .foregroundStyle(isPrimary ? Color.white : DirectoryDesign.blue(for: colorScheme))
                         } else if let systemImage {
                             Image(systemName: systemImage)
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                         }
                     }
-                    .frame(width: 20, height: 20)
+                    .frame(width: 17, height: 17)
                     Text(title)
-                        .font(AppFont.caption(weight: .bold))
+                        .font(.subheadline.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 68)
-                .foregroundStyle(AppSystemColor.primaryLabel)
+                .frame(minHeight: 42)
+                .foregroundStyle(isPrimary ? Color.white : DirectoryDesign.blue(for: colorScheme))
                 .background(
-                    AppSystemColor.elevatedBackground,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    isPrimary
+                        ? DirectoryDesign.blue(for: colorScheme)
+                        : DirectoryDesign.cardBackground(for: colorScheme),
+                    in: .capsule
                 )
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(AppSystemColor.separator.opacity(0.4), lineWidth: 1)
+                    Capsule().strokeBorder(DirectoryDesign.blue(for: colorScheme), lineWidth: 1)
                 }
             }
             .buttonStyle(.plain)
@@ -606,6 +742,8 @@ struct MemberDirectoryView: View {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(DirectoryDesign.cardBackground(for: colorScheme), in: .rect(cornerRadius: 16))
         }
 
         @ViewBuilder
@@ -714,7 +852,7 @@ struct MemberDirectoryView: View {
 
         private var profileDetailDivider: some View {
             Rectangle()
-                .fill(AppSystemColor.separator.opacity(colorScheme == .dark ? 0.72 : 0.5))
+                .fill(DirectoryDesign.divider(for: colorScheme))
                 .frame(height: 0.5)
         }
     }
@@ -733,23 +871,35 @@ private extension Array where Element == MemberProfileDetail {
 }
 
 private enum DirectoryDesign {
-    static var avatarBackground: Color { AppSystemColor.insetBackground }
-    static var avatarText: Color { AppSystemColor.primaryLabel }
+    static var avatarBackground: Color { Color(red: 0.906, green: 0.953, blue: 1) }
+    static var avatarText: Color { Color(red: 0.039, green: 0.400, blue: 0.761) }
+
+    static func canvas(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(red: 0.106, green: 0.122, blue: 0.137)
+            : Color(red: 0.953, green: 0.949, blue: 0.937)
+    }
+
+    static func blue(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(red: 0.439, green: 0.710, blue: 0.976)
+            : Color(red: 0.039, green: 0.400, blue: 0.761)
+    }
+
+    static func divider(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.13) : Color(red: 0.878, green: 0.875, blue: 0.863)
+    }
 
     static func primary(for colorScheme: ColorScheme) -> Color {
-        AppSystemColor.primaryLabel
+        colorScheme == .dark ? .white : .black.opacity(0.9)
     }
 
     static func secondary(for colorScheme: ColorScheme) -> Color {
-        primary(for: colorScheme).opacity(0.66)
+        primary(for: colorScheme).opacity(0.63)
     }
 
     static func name(for colorScheme: ColorScheme) -> Color {
-        AppSystemColor.primaryLabel
-    }
-
-    static func placeholder(for colorScheme: ColorScheme) -> Color {
-        primary(for: colorScheme).opacity(0.62)
+        primary(for: colorScheme)
     }
 
     static func searchIcon(for colorScheme: ColorScheme) -> Color {
@@ -757,39 +907,13 @@ private enum DirectoryDesign {
     }
 
     static func searchBackground(for colorScheme: ColorScheme) -> Color {
-        AppSystemColor.insetBackground
+        colorScheme == .dark ? Color.white.opacity(0.1) : Color(red: 0.929, green: 0.929, blue: 0.929)
     }
 
     static func cardBackground(for colorScheme: ColorScheme) -> Color {
-        AppSystemColor.elevatedBackground
+        colorScheme == .dark ? Color(red: 0.114, green: 0.133, blue: 0.149) : .white
     }
 
-    static func actionBackground(for colorScheme: ColorScheme) -> Color {
-        AppSystemColor.insetBackground
-    }
-
-    static func actionIcon(for colorScheme: ColorScheme) -> Color {
-        AppSurfaceColor.primaryControl
-    }
-}
-
-private extension MemberGroup {
-    var shortTitle: String {
-        switch self {
-        case .active:
-            return "active"
-        case .pledge:
-            return "pledge"
-        case .eboard:
-            return "eboard"
-        case .chair:
-            return "chair"
-        case .alumni:
-            return "alumni"
-        case .rush:
-            return "rush"
-        }
-    }
 }
 
 private extension DirectoryMember {

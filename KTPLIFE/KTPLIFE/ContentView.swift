@@ -428,6 +428,8 @@ struct ContentView: View {
             if authManager.currentUserGroup == .rush {
                 presentedFullScreen = .interviews
             }
+        case .photos:
+            selectedTab = .photos
         }
     }
 

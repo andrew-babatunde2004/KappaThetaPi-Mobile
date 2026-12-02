@@ -7,6 +7,7 @@ struct NotificationPreferences: Codable, Equatable {
     var meetingsEnabled: Bool
     var eventsEnabled: Bool
     var eventRemindersEnabled: Bool
+    var photosEnabled: Bool
 
     enum CodingKeys: String, CodingKey {
         case directMessagesEnabled = "direct_messages_enabled"
@@ -15,6 +16,7 @@ struct NotificationPreferences: Codable, Equatable {
         case meetingsEnabled = "meetings_enabled"
         case eventsEnabled = "events_enabled"
         case eventRemindersEnabled = "event_reminders_enabled"
+        case photosEnabled = "photos_enabled"
     }
 
     init(
@@ -23,7 +25,8 @@ struct NotificationPreferences: Codable, Equatable {
         pollsEnabled: Bool = true,
         meetingsEnabled: Bool = true,
         eventsEnabled: Bool = true,
-        eventRemindersEnabled: Bool = true
+        eventRemindersEnabled: Bool = true,
+        photosEnabled: Bool = true
     ) {
         self.directMessagesEnabled = directMessagesEnabled
         self.announcementsEnabled = announcementsEnabled
@@ -31,6 +34,7 @@ struct NotificationPreferences: Codable, Equatable {
         self.meetingsEnabled = meetingsEnabled
         self.eventsEnabled = eventsEnabled
         self.eventRemindersEnabled = eventRemindersEnabled
+        self.photosEnabled = photosEnabled
     }
 
     init(from decoder: Decoder) throws {
@@ -41,6 +45,7 @@ struct NotificationPreferences: Codable, Equatable {
         meetingsEnabled = try container.decodeIfPresent(Bool.self, forKey: .meetingsEnabled) ?? true
         eventsEnabled = try container.decodeIfPresent(Bool.self, forKey: .eventsEnabled) ?? true
         eventRemindersEnabled = try container.decodeIfPresent(Bool.self, forKey: .eventRemindersEnabled) ?? true
+        photosEnabled = try container.decodeIfPresent(Bool.self, forKey: .photosEnabled) ?? true
     }
 
     func encode(to encoder: Encoder) throws {
@@ -51,6 +56,7 @@ struct NotificationPreferences: Codable, Equatable {
         try container.encode(meetingsEnabled, forKey: .meetingsEnabled)
         try container.encode(eventsEnabled, forKey: .eventsEnabled)
         try container.encode(eventRemindersEnabled, forKey: .eventRemindersEnabled)
+        try container.encode(photosEnabled, forKey: .photosEnabled)
     }
 
     static var cached: NotificationPreferences {
@@ -161,6 +167,7 @@ enum PushNotificationDestination: Equatable {
     case meeting(id: String?)
     case event(eventID: String)
     case interview
+    case photos
 }
 
 struct GroupChatPushDestination: Equatable {

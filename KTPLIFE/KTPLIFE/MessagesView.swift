@@ -29,7 +29,7 @@ struct MessagesView: View {
 
     var body: some View {
         NavigationStack(path: $messagePath) {
-            PageScaffold() {
+            PageScaffold {
                 VStack(spacing: 16) {
                     communityNavigationBar
 

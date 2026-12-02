@@ -61,9 +61,7 @@ struct InterviewSlot: Identifiable, Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let value = try container.decodeIfPresent(String.self, forKey: .id) { id = value }
-        else if let value = try container.decodeIfPresent(Int.self, forKey: .id) { id = String(value) }
-        else { throw KTPAPIError.decodeFailed("An interview slot is missing its ID.") }
+        if let value = try container.decodeIfPresent(String.self, forKey: .id) { id = value } else if let value = try container.decodeIfPresent(Int.self, forKey: .id) { id = String(value) } else { throw KTPAPIError.decodeFailed("An interview slot is missing its ID.") }
         startsAt = try container.interviewDate(for: .apiStartDate)
             ?? container.interviewDate(for: .startsAt)
             ?? container.interviewDate(for: .startDate)

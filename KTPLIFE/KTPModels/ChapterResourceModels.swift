@@ -96,7 +96,7 @@ struct ChapterDocument: Identifiable, Hashable, Decodable {
             .link,
             .documentURL,
             .fileURL,
-            .url,
+            .url
         ].lazy.compactMap { try? container.flexibleURL(forKey: $0) }.first
     }
 

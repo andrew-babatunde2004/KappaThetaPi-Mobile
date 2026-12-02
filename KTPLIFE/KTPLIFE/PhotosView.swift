@@ -37,22 +37,21 @@ struct PhotosView: View {
     init(showsCloseButton: Bool = false) {
         self.showsCloseButton = showsCloseButton
     }
-    
+
     private var photoService: PhotoService {
         PhotoService(accessTokenProvider: { [authManager] in
             try await authManager.validAccessToken()
         })
     }
-    
-    
+
     private var isPreview: Bool {
         ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
     }
-    
+
     private let columns = [
         GridItem(.flexible(minimum: 0), spacing: 0),
         GridItem(.flexible(minimum: 0), spacing: 0),
-        GridItem(.flexible(minimum: 0), spacing: 0),
+        GridItem(.flexible(minimum: 0), spacing: 0)
     ]
 
     var body: some View {
@@ -99,28 +98,25 @@ struct PhotosView: View {
                     }
                 }
             }
-
-            photoActionsMenu
-                .padding(12)
-                .zIndex(1)
         }
-        // The dismiss control occupies its own top safe-area region, so the first photo
-        // cannot receive a tap intended for the back control.
+        // Keep album selection in the top container, outside the photo grid.
         .safeAreaInset(edge: .top, spacing: 0) {
-            if showsCloseButton {
-                HStack {
+            ZStack {
+                photoActionsMenu
+
+                if showsCloseButton {
                     Button(action: { dismiss() }) {
                         PhotoCloseButtonLabel()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Return to home")
-
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background(PhotosDesign.galleryBackground(for: colorScheme))
             }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(PhotosDesign.galleryBackground(for: colorScheme))
         }
         // A downward swipe beginning in the gallery header is an alternate exit for
         // the full-screen presentation. Keeping it out of the grid preserves normal
@@ -228,7 +224,7 @@ struct PhotosView: View {
             deleteErrorMessage = photoDeleteErrorMessage(for: error)
         }
     }
-    
+
     @MainActor
     private func loadPhotos() async {
         let album = selectedAlbum
@@ -252,7 +248,7 @@ struct PhotosView: View {
             return
         }
 #endif
-        
+
         do {
             let loadedPhotos = try await photoService.fetchPhotos(albumId: album.apiAlbumID)
             guard !Task.isCancelled else { return }
@@ -312,8 +308,7 @@ struct PhotosView: View {
             loadData: { try await photoService.fetchThumbnailData(for: photo) }
         )
     }
-    
-    
+
     private var photoActionsMenu: some View {
         Menu {
             Section("Albums") {
@@ -361,8 +356,8 @@ struct PhotosView: View {
             selectedItems = []
         }
 
+        var uploadedPhotos: [PhotoItem] = []
         do {
-            var uploadedPhotos: [PhotoItem] = []
             for item in items {
                 let data: Data
                 let contentType: UTType
@@ -419,25 +414,27 @@ struct PhotosView: View {
                 uploadedPhotos.append(uploadedPhoto)
             }
 
-            if !uploadedPhotos.isEmpty {
-                photos.insert(contentsOf: uploadedPhotos.reversed(), at: 0)
-
-                for photo in uploadedPhotos {
-                    if let thumbnail = await prepareThumbnail(for: photo) {
-                        preparedThumbnails[photo.id] = thumbnail
-                    }
-                }
-
-                if selectedAlbum.apiAlbumID == nil {
-                    galleryContentCache.store(photos: photos, thumbnails: preparedThumbnails)
-                }
-            }
-
             loadError = nil
         } catch {
             // An upload failure is not a gallery-loading failure. Keep the
             // existing gallery visible and report the operation that failed.
             loadError = photoUploadErrorMessage(for: error)
+        }
+        if !uploadedPhotos.isEmpty {
+            photos.insert(contentsOf: uploadedPhotos.reversed(), at: 0)
+            for photo in uploadedPhotos {
+                if let thumbnail = await prepareThumbnail(for: photo) {
+                    preparedThumbnails[photo.id] = thumbnail
+                }
+            }
+            if selectedAlbum.apiAlbumID == nil {
+                galleryContentCache.store(photos: photos, thumbnails: preparedThumbnails)
+            }
+            do {
+                try await photoService.notifyUpload(photoIDs: uploadedPhotos.map(\.id))
+            } catch {
+                AuthDebugLog.log("Could not notify members about gallery upload: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -981,7 +978,7 @@ private struct PhotoGalleryMenuLabel: View {
             Image(systemName: isUploading ? "hourglass" : "photo.on.rectangle.angled")
                 .font(.system(size: 16, weight: .semibold))
 
-            Text(isUploading ? "Uploading" : albumName)
+            Text(albumName)
                 .font(AppFont.headline())
                 .lineLimit(1)
 
@@ -995,7 +992,7 @@ private struct PhotoGalleryMenuLabel: View {
         .frame(height: 44)
         .contentShape(Capsule())
         .fixedSize(horizontal: true, vertical: true)
-        .accessibilityLabel(isUploading ? "Uploading media" : "Choose album or upload media")
+        .accessibilityLabel(isUploading ? "Uploading media to \(albumName)" : "Choose album or upload media. Current album: \(albumName)")
         .background(.ultraThinMaterial, in: Capsule())
         .overlay {
             Capsule()
@@ -1042,7 +1039,6 @@ private struct GalleryLoadingView: View {
         .accessibilityValue("\(Int((progress * 100).rounded())) percent")
     }
 }
-
 
 private struct PhotosStatusCard: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -1091,7 +1087,6 @@ private enum PhotosDesign {
         AppSystemColor.elevatedBackground
     }
 }
-         
 
 #if DEBUG
 #Preview("Photos") {

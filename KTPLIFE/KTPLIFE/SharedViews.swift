@@ -49,15 +49,6 @@ enum AppAppearance: String, CaseIterable, Identifiable {
         case .dark: .dark
         }
     }
-
-    static var current: AppAppearance {
-        guard let rawValue = UserDefaults.standard.string(forKey: storageKey),
-              let appearance = AppAppearance(rawValue: rawValue)
-        else {
-            return .system
-        }
-        return appearance
-    }
 }
 
 private struct AppAppearanceKey: EnvironmentKey {
@@ -243,57 +234,12 @@ enum AppSurfaceColor {
 /// Semantic system surfaces shared by the standard app pages.
 /// Branded authentication and opportunity panels intentionally use AppSurfaceColor instead.
 enum AppSystemColor {
-    static var background: Color {
-        switch AppAppearance.current {
-        case .system, .light:
-            Color(uiColor: .systemBackground)
-        case .dark:
-            Color.black
-        }
-    }
-
-    static var elevatedBackground: Color {
-        switch AppAppearance.current {
-        case .system, .light:
-            Color(uiColor: .secondarySystemBackground)
-        case .dark:
-            Color(white: 0.09)
-        }
-    }
-
-    static var insetBackground: Color {
-        switch AppAppearance.current {
-        case .system, .light:
-            Color(uiColor: .tertiarySystemFill)
-        case .dark:
-            Color.white.opacity(0.12)
-        }
-    }
-
-    static var primaryLabel: Color {
-        switch AppAppearance.current {
-        case .system, .light:
-            Color(uiColor: .label)
-        case .dark:
-            Color.white
-        }
-    }
-
-    static var secondaryLabel: Color {
-        switch AppAppearance.current {
-        case .system, .light:
-            Color(uiColor: .secondaryLabel)
-        case .dark:
-            Color.white.opacity(0.68)
-        }
-    }
-
-    static var separator: Color {
-        switch AppAppearance.current {
-        case .system, .light:
-            Color(uiColor: .separator)
-        case .dark:
-            Color.white.opacity(0.18)
-        }
-    }
+    // Asset colors resolve from the active SwiftUI color scheme, including when
+    // the saved appearance changes while a screen is already on display.
+    static let background = Color("ThemeBackground")
+    static let elevatedBackground = Color("ThemeElevatedBackground")
+    static let insetBackground = Color("ThemeInsetBackground")
+    static let primaryLabel = Color("ThemePrimaryLabel")
+    static let secondaryLabel = Color("ThemeSecondaryLabel")
+    static let separator = Color("ThemeSeparator")
 }

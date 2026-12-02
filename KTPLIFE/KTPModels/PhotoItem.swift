@@ -230,7 +230,7 @@ extension PhotoItem {
             imagePath: "uploads/seed-preview-3.jpg",
             caption: "Sample chapter photo",
             uploadedBy: nil
-        ),
+        )
     ]
 }
 #endif
