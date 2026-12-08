@@ -125,6 +125,41 @@ class PhotoService {
         _ = try await fetchProtectedData(for: request, logLabel: "delete photo \(id)")
     }
 
+    func fetchComments(for photoID: String) async throws -> [PhotoComment] {
+        let data = try await fetchProtectedData(
+            from: commentsURL(for: photoID),
+            logLabel: "photo comments \(photoID)"
+        )
+        let decoder = JSONDecoder()
+        if let comments = try? decoder.decode([PhotoComment].self, from: data) {
+            return comments
+        }
+        return try decoder.decode(PhotoCommentsResponse.self, from: data).comments
+    }
+
+    func postComment(_ body: String, for photoID: String) async throws -> PhotoComment {
+        var request = URLRequest(url: commentsURL(for: photoID))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(PhotoCommentRequest(body: body))
+        let data = try await fetchProtectedData(for: request, logLabel: "post photo comment")
+        let decoder = JSONDecoder()
+        if let comment = try? decoder.decode(PhotoComment.self, from: data) {
+            return comment
+        }
+        return try decoder.decode(PostedPhotoCommentResponse.self, from: data).comment
+    }
+
+    func deleteComment(_ commentID: String, for photoID: String) async throws {
+        var request = URLRequest(url: commentsURL(for: photoID).appending(path: commentID))
+        request.httpMethod = "DELETE"
+        _ = try await fetchProtectedData(for: request, logLabel: "delete photo comment")
+    }
+
+    private func commentsURL(for photoID: String) -> URL {
+        baseURL.appending(path: "photos").appending(path: photoID).appending(path: "comments")
+    }
+
     private func fetchProtectedData(from url: URL, logLabel: String) async throws -> Data {
         try await fetchProtectedData(for: URLRequest(url: url), logLabel: logLabel)
     }
@@ -261,6 +296,18 @@ class PhotoService {
             }
         }.value
     }
+}
+
+private struct PhotoCommentRequest: Encodable {
+    let body: String
+}
+
+private struct PhotoCommentsResponse: Decodable {
+    let comments: [PhotoComment]
+}
+
+private struct PostedPhotoCommentResponse: Decodable {
+    let comment: PhotoComment
 }
 
 private extension Data {
