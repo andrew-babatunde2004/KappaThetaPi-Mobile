@@ -930,11 +930,9 @@ private struct CalendarDayEventMetadata {
 }
 
 private enum CalendarDesign {
-    static let accent = Color(red: 0.039, green: 0.400, blue: 0.761)
+    static let accent = AppSystemColor.primaryLabel
 
-    static let dotColors = [
-        accent
-    ]
+    static var dotColors: [Color] { [.black, .white] }
 
     static func background(for colorScheme: ColorScheme) -> Color {
         AppSystemColor.background
@@ -957,11 +955,11 @@ private enum CalendarDesign {
     }
 
     static func controlTint(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color.white.opacity(0.08) : accent.opacity(0.08)
+        colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)
     }
 
     static func selectedDay(for colorScheme: ColorScheme) -> Color {
-        accent
+        colorScheme == .dark ? .white : .black
     }
 
     static func selectedText(for colorScheme: ColorScheme) -> Color {

@@ -12,7 +12,6 @@ struct MessageThreadsView: View {
     @State private var isLoading = true
     @State private var isRefreshing = false
     @State private var loadError: String?
-    @State private var isShowingCachedThreads = false
     @State private var mutedDirectUserIDs: Set<String> = []
     @State private var mutedGroupChatIDs: Set<String> = []
 
@@ -44,10 +43,6 @@ struct MessageThreadsView: View {
                 MessagesStatusCard(message: "No conversations yet.")
             } else {
                 VStack(alignment: .leading, spacing: MessageThreadLayout.sectionSpacing) {
-                    if isShowingCachedThreads {
-                        MessageOfflineBanner(message: "Showing saved conversations")
-                    }
-
                     if !directThreads.isEmpty {
                         MessageThreadSection(
                             title: nil,
@@ -194,7 +189,6 @@ struct MessageThreadsView: View {
         }
 
         threads = sortedThreads(resolvedDirectThreads + resolvedGroupThreads)
-        isShowingCachedThreads = !loadFailures.isEmpty && !threads.isEmpty
         if loadedFromNetwork {
             await offlineStore.saveInbox(threads, accountID: accountID)
         }
@@ -216,7 +210,6 @@ struct MessageThreadsView: View {
         guard threads.isEmpty, !cachedThreads.isEmpty else { return }
         threads = sortedThreads(cachedThreads)
         isLoading = false
-        isShowingCachedThreads = true
     }
 
     @MainActor

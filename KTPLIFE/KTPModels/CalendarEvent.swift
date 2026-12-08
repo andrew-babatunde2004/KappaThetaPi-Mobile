@@ -71,7 +71,7 @@ struct CalendarEvent: Identifiable, Codable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
-        if let stringId = try container.decodeIfPresent(String.self, forKey: .id) {
+        if let stringId = try? container.decode(String.self, forKey: .id) {
             id = stringId
         } else {
             id = String(try container.decode(Int.self, forKey: .id))

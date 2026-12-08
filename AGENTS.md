@@ -1,5 +1,11 @@
 # Agent guide for Swift and SwiftUI
 
+## Choose a model for the task
+
+Before starting, match the selected model and reasoning effort to the work. Use GPT-6 Luna with Low reasoning for small, well-defined edits such as copy, colors, or a focused documentation change. Use GPT-6.2 Sol with Medium reasoning for normal SwiftUI features, bug fixes, and builds. Raise Sol to Extra High when a change spans multiple app services or needs iterative diagnosis. Use GPT-6.2 Astra for complex architecture, concurrency, or security-sensitive reviews. Switch models when the task grows beyond its original scope; use the lowest setting that can reliably complete the work.
+
+Model names and availability depend on the current Codex plan and workspace settings. This is a task-selection reminder, not a fixed requirement.
+
 This repository contains an Xcode project written with Swift and SwiftUI. Please follow the guidelines below so that the development experience is built on modern, safe API usage.
 
 
@@ -95,4 +101,10 @@ If the Xcode MCP is configured, prefer its tools over generic alternatives when 
 - `XcodeListNavigatorIssues` — check for issues visible in the Xcode Issue Navigator
 - `ExecuteSnippet` — test a code snippet in the context of a source file
 - `XcodeRead`, `XcodeWrite`, `XcodeUpdate` — prefer these over generic file tools when working with Xcode project files
+
+## Connected iPhone deployment
+
+- After making an app code or UI change, check whether Seyi's paired iPhone 14 Pro is connected using `xcrun devicectl list devices`.
+- If it is available, build the latest app for that iPhone, install it, and launch it from the terminal. Report any build, signing, installation, or launch failure.
+- If the iPhone is unavailable, report that the device installation was skipped.
 

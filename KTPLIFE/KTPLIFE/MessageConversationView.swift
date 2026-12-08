@@ -30,7 +30,6 @@ struct MessageConversationView: View {
     @State private var isConversationMuted = false
     @State private var isUpdatingMute = false
     @State private var muteErrorMessage: String?
-    @State private var isShowingCachedMessages = false
     @State private var pendingDeliveryCount = 0
     private let offlineStore = MessageOfflineStore.shared
     /// Group-message payloads do not always include sender display metadata.
@@ -53,7 +52,7 @@ struct MessageConversationView: View {
 
     private var conversationBase: some View {
         VStack(spacing: 12) {
-            if isShowingCachedMessages || pendingDeliveryCount > 0 {
+            if pendingDeliveryCount > 0 {
                 MessageOfflineBanner(message: offlineStatusMessage)
             }
 
@@ -279,10 +278,7 @@ struct MessageConversationView: View {
         if pendingDeliveryCount == 1 {
             return "1 message waiting to send"
         }
-        if pendingDeliveryCount > 1 {
-            return "\(pendingDeliveryCount) messages waiting to send"
-        }
-        return "Showing saved messages"
+        return "\(pendingDeliveryCount) messages waiting to send"
     }
 
     @ViewBuilder
@@ -782,7 +778,6 @@ struct MessageConversationView: View {
                 renderWindow.reset(totalCount: resolvedMessages.count)
             }
             await offlineStore.saveConversation(messages, threadID: thread.id, accountID: accountID)
-            isShowingCachedMessages = false
 
             if showsLoadingState || (hasNewMessages && !isAwayFromLatest) {
                 scrollRequest = .latest(UUID())
@@ -806,7 +801,6 @@ struct MessageConversationView: View {
             if showsLoadingState, messages.isEmpty {
                 loadError = messagesErrorMessage(for: error)
             } else if !messages.isEmpty {
-                isShowingCachedMessages = true
             }
         }
 
@@ -834,7 +828,6 @@ struct MessageConversationView: View {
         renderWindow.reset(totalCount: messages.count)
         scrollRequest = .latest(UUID())
         isLoading = false
-        isShowingCachedMessages = true
         for delivery in pendingDeliveries {
             if let attachment = delivery.attachment {
                 attachmentDataByMessageID["pending-\(delivery.id)"] = attachment.data
@@ -1077,7 +1070,6 @@ struct MessageConversationView: View {
                 scrollRequest = .latest(UUID())
                 replyingTo = nil
                 loadError = nil
-                isShowingCachedMessages = true
                 await offlineStore.saveConversation(messages, threadID: thread.id, accountID: accountID)
                 NotificationCenter.default.post(name: .messageThreadShouldRefresh, object: nil)
             } else {

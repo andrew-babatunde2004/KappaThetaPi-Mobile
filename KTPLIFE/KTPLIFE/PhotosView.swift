@@ -146,11 +146,12 @@ struct PhotosView: View {
             matching: .any(of: [.images, .videos]),
             preferredItemEncoding: .current
         )
-        .sheet(item: $selectedMedia) { selection in
+        .fullScreenCover(item: $selectedMedia) { selection in
             AuthenticatedMediaViewer(
                 photos: photos,
                 initialIndex: selection.index,
-                photoService: service
+                photoService: service,
+                currentUserID: authManager.currentUserID
             )
         }
         .confirmationDialog(
@@ -700,15 +701,18 @@ private struct AuthenticatedMediaViewer: View {
 
     let photos: [PhotoItem]
     let photoService: PhotoService
+    let currentUserID: String?
 
     @State private var selectedIndex: Int
     @State private var isSaving = false
     @State private var saveErrorMessage: String?
     @State private var reportTarget: ReportTarget?
+    @State private var commentsPhoto: PhotoItem?
 
-    init(photos: [PhotoItem], initialIndex: Int, photoService: PhotoService) {
+    init(photos: [PhotoItem], initialIndex: Int, photoService: PhotoService, currentUserID: String?) {
         self.photos = photos
         self.photoService = photoService
+        self.currentUserID = currentUserID
         _selectedIndex = State(initialValue: min(max(0, initialIndex), max(0, photos.count - 1)))
     }
 
@@ -730,6 +734,19 @@ private struct AuthenticatedMediaViewer: View {
             }
             .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .automatic : .never))
             .background(Color.black.ignoresSafeArea())
+            .overlay(alignment: .bottomTrailing) {
+                Button("Comments", systemImage: "bubble.right") {
+                    commentsPhoto = selectedPhoto
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderedProminent)
+                .tint(.white)
+                .foregroundStyle(.black)
+                .disabled(selectedPhoto == nil)
+                .accessibilityLabel("Comments")
+                .padding(.trailing)
+                .padding(.bottom, 72)
+            }
             .navigationTitle(selectedPhoto?.title ?? "Photo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -766,6 +783,18 @@ private struct AuthenticatedMediaViewer: View {
         .sheet(item: $reportTarget) { target in
             ReportContentSheet(target: target)
         }
+        .overlay {
+            if let commentsPhoto {
+                PhotoCommentsView(
+                    photo: commentsPhoto,
+                    photoService: photoService,
+                    currentUserID: currentUserID,
+                    close: { self.commentsPhoto = nil }
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: commentsPhoto?.id)
     }
 
     @MainActor
